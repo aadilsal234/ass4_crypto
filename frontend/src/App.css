@@ -1,0 +1,292 @@
+.App {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  padding: 20px;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.dashboard {
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.dashboard-header {
+  text-align: center;
+  color: white;
+  margin-bottom: 40px;
+}
+
+.dashboard-header h1 {
+  font-size: 2.5em;
+  margin: 0;
+  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+.dashboard-header p {
+  font-size: 1.1em;
+  opacity: 0.9;
+  margin: 10px 0 0 0;
+}
+
+.error-banner {
+  background-color: #f8d7da;
+  border: 1px solid #f5c6cb;
+  color: #721c24;
+  padding: 15px;
+  border-radius: 4px;
+  margin-bottom: 20px;
+  font-weight: 500;
+}
+
+.dashboard-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.top-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.full-width {
+  grid-column: 1 / -1;
+}
+
+.card {
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+  overflow: hidden;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.15);
+}
+
+.card-title {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  padding: 20px;
+  font-size: 1.3em;
+  font-weight: 600;
+}
+
+.card-content {
+  padding: 30px;
+}
+
+.balance-card .card-content,
+.signal-card .card-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 200px;
+}
+
+.balance-amount {
+  font-size: 3em;
+  font-weight: 700;
+  color: #667eea;
+  margin: 0;
+}
+
+.balance-currency {
+  font-size: 1.2em;
+  color: #999;
+  margin-top: 10px;
+}
+
+.signal-badge {
+  display: inline-block;
+  padding: 15px 30px;
+  font-size: 1.5em;
+  font-weight: 700;
+  border-radius: 50px;
+  margin-bottom: 20px;
+  color: white;
+  min-width: 150px;
+  text-align: center;
+}
+
+.signal-badge.buy {
+  background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+  box-shadow: 0 5px 20px rgba(17, 153, 142, 0.4);
+}
+
+.signal-badge.sell {
+  background: linear-gradient(135deg, #eb3349 0%, #f45c43 100%);
+  box-shadow: 0 5px 20px rgba(235, 51, 73, 0.4);
+}
+
+.signal-details {
+  text-align: center;
+  width: 100%;
+}
+
+.signal-details div {
+  padding: 8px 0;
+  font-size: 1em;
+  color: #333;
+}
+
+.signal-details strong {
+  color: #667eea;
+  margin-right: 5px;
+}
+
+.trade-history-card .card-content {
+  padding: 0;
+}
+
+.trades-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95em;
+}
+
+.trades-table thead {
+  background: #f8f9fa;
+  border-bottom: 2px solid #667eea;
+}
+
+.trades-table th {
+  padding: 15px;
+  text-align: left;
+  font-weight: 600;
+  color: #667eea;
+}
+
+.trades-table td {
+  padding: 12px 15px;
+  border-bottom: 1px solid #e9ecef;
+}
+
+.trades-table tbody tr:hover {
+  background-color: #f8f9fa;
+}
+
+.trade-row.buy {
+  border-left: 4px solid #38ef7d;
+}
+
+.trade-row.sell {
+  border-left: 4px solid #f45c43;
+}
+
+.signal-buy {
+  color: #38ef7d;
+  font-weight: 600;
+}
+
+.signal-sell {
+  color: #f45c43;
+  font-weight: 600;
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.9em;
+  font-weight: 500;
+}
+
+.status-badge.filled {
+  background-color: #d4edda;
+  color: #155724;
+}
+
+.status-badge.simulated {
+  background-color: #fff3cd;
+  color: #856404;
+}
+
+.status-badge.failed {
+  background-color: #f8d7da;
+  color: #721c24;
+}
+
+.loading,
+.no-data {
+  text-align: center;
+  padding: 40px;
+  color: #999;
+  font-size: 1.1em;
+}
+
+.dashboard-footer {
+  text-align: center;
+  color: white;
+  margin-top: 40px;
+  padding: 20px;
+  opacity: 0.9;
+}
+
+.dashboard-footer p {
+  margin: 5px 0;
+  font-size: 0.95em;
+}
+
+@media (max-width: 1024px) {
+  .top-row {
+    grid-template-columns: 1fr;
+  }
+
+  .balance-amount {
+    font-size: 2.5em;
+  }
+
+  .dashboard-header h1 {
+    font-size: 2em;
+  }
+
+  .trades-table {
+    font-size: 0.85em;
+  }
+
+  .trades-table th,
+  .trades-table td {
+    padding: 10px;
+  }
+}
+
+@media (max-width: 768px) {
+  .App {
+    padding: 10px;
+  }
+
+  .dashboard-header h1 {
+    font-size: 1.5em;
+  }
+
+  .dashboard-header p {
+    font-size: 0.9em;
+  }
+
+  .card-content {
+    padding: 20px !important;
+  }
+
+  .balance-amount {
+    font-size: 2em;
+  }
+
+  .signal-badge {
+    font-size: 1.2em;
+    padding: 12px 24px;
+  }
+
+  .trades-table {
+    font-size: 0.8em;
+  }
+
+  .trades-table th,
+  .trades-table td {
+    padding: 8px;
+  }
+}
