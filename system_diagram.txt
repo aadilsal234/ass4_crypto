@@ -1,0 +1,287 @@
+=== CRYPTO TRADING BOT - SYSTEM ARCHITECTURE ===
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                                                                               │
+│                          TRADINGVIEW (FRONTEND)                              │
+│                    RSI + EMA CROSSOVER STRATEGY                              │
+│                      (pine_script_strategy.txt)                              │
+│                                                                               │
+│              When conditions met:                                            │
+│              - Send JSON webhook alert                                       │
+│              - Include: signal, price, timestamp, symbol                     │
+│                                                                               │
+└────────────────────────────────────────┬────────────────────────────────────┘
+                                         │ HTTP POST (JSON)
+                                         │ Alert triggered
+                                         │ ↓
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                              NGROK PUBLIC TUNNEL                             │
+│                                                                               │
+│              https://abc123.ngrok.io/webhook                                 │
+│              (Exposes localhost:8000 to public internet)                    │
+│                                                                               │
+│              Every restart generates new URL                                │
+│              Update TradingView alert URL accordingly                        │
+│                                                                               │
+└────────────────────────────────────────┬────────────────────────────────────┘
+                                         │ Forward to local server
+                                         │ localhost:8000/webhook
+                                         │ ↓
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                   FASTAPI BACKEND SERVER (main.py)                           │
+│                     Running on: localhost:8000                               │
+│                                                                               │
+│  ┌──────────────────────────────────────────────────────────────────────┐  │
+│  │  POST /webhook                                                       │  │
+│  │  - Receives TradingView alert (JSON)                                 │  │
+│  │  - Validates: signal (buy/sell), price, timestamp, symbol            │  │
+│  │  - Logs request to logs/webhook.log                                  │  │
+│  │  - Queues background trade execution (non-blocking)                  │  │
+│  │  - Returns HTTP 200 immediately to TradingView                       │  │
+│  └──────────────────┬───────────────────────────────────────────────────┘  │
+│                     │                                                        │
+│  ┌──────────────────▼───────────────────────────────────────────────────┐  │
+│  │  Background Task: execute_trade() [trade_executor.py]                │  │
+│  │                                                                       │  │
+│  │  1. Validate signal type (buy or sell)                               │  │
+│  │  2. Check account balance via Binance API                            │  │
+│  │  3. If sufficient funds:                                             │  │
+│  │     - Call binance_client.place_market_buy/sell()                    │  │
+│  │  4. If insufficient funds:                                           │  │
+│  │     - Log "simulated" trade (for demo purposes)                      │  │
+│  │  5. Add trade record to data/trades.json                             │  │
+│  │  6. Log trade details to logs/webhook.log                            │  │
+│  └──────────────────┬───────────────────────────────────────────────────┘  │
+│                     │                                                        │
+│  ┌──────────────────▼───────────────────────────────────────────────────┐  │
+│  │  Binance Client Wrapper [binance_client.py]                          │  │
+│  │                                                                       │  │
+│  │  Methods:                                                            │  │
+│  │  - get_account_balance()     → returns USDT balance                  │  │
+│  │  - place_market_buy(qty)     → place buy order on testnet            │  │
+│  │  - place_market_sell(qty)    → place sell order on testnet           │  │
+│  │  - get_order_status(id)      → fetch order confirmation             │  │
+│  │                                                                       │  │
+│  │  Uses: python-binance library with testnet=true                     │  │
+│  │  Auth: API keys from .env file (BINANCE_API_KEY, BINANCE_API_SECRET)│  │
+│  └──────────────────┬───────────────────────────────────────────────────┘  │
+│                     │                                                        │
+│                     │ Trades stored locally                                 │
+│                     │ ↓                                                      │
+│  ┌──────────────────────────────────────────────────────────────────────┐  │
+│  │  Trade History [trade_history.py]                                    │  │
+│  │  File: data/trades.json                                              │  │
+│  │                                                                       │  │
+│  │  Schema:                                                             │  │
+│  │  {                                                                   │  │
+│  │    "id": 1,                                                          │  │
+│  │    "timestamp": "2025-12-10T14:30:00Z",                              │  │
+│  │    "signal": "buy",                                                  │  │
+│  │    "price": 42500.50,        ← TradingView alert price              │  │
+│  │    "quantity": 0.001,        ← from config.TRADE_QUANTITY           │  │
+│  │    "order_id": "123456789",  ← from Binance                         │  │
+│  │    "status": "filled",       ← filled, simulated, or failed         │  │
+│  │    "avg_price": 42500.25     ← execution price from Binance         │  │
+│  │  }                                                                   │  │
+│  └──────────────────────────────────────────────────────────────────────┘  │
+│                                                                               │
+│  ┌──────────────────────────────────────────────────────────────────────┐  │
+│  │  Other Endpoints:                                                    │  │
+│  │                                                                       │  │
+│  │  GET /balance                                                        │  │
+│  │  - Returns: { "usdt_balance": 5000.0, "timestamp": "..." }          │  │
+│  │                                                                       │  │
+│  │  GET /trades?limit=20                                                │  │
+│  │  - Returns: { "trades": [...], "count": 5, "timestamp": "..." }    │  │
+│  │                                                                       │  │
+│  │  GET /health                                                         │  │
+│  │  - Returns: { "status": "healthy", "service": "..." }               │  │
+│  │                                                                       │  │
+│  │  GET /summary                                                        │  │
+│  │  - Returns: { "trades": {...}, "balance": 5000.0, ... }            │  │
+│  └──────────────────────────────────────────────────────────────────────┘  │
+│                                                                               │
+│  Configuration:                                                              │
+│  - config.py        ← Strategy params, API keys, server settings           │
+│  - logger.py        ← Centralized logging to console + webhook.log         │
+│  - requirements.txt ← Python dependencies                                  │
+│  - .env             ← Your Binance testnet API credentials                 │
+│                                                                               │
+└────────────────────────────────────────┬────────────────────────────────────┘
+                                         │ REST API responses (JSON)
+                                         │ http://localhost:8000
+                                         │ ↓
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                    REACT DASHBOARD (Frontend)                               │
+│                     Running on: localhost:3000                              │
+│                    Auto-refresh: Every 5 seconds                            │
+│                                                                               │
+│  ┌──────────────────────────────────────────────────────────────────────┐  │
+│  │  App.js (Main Component)                                             │  │
+│  │  - State management: balance, trades, loading, error                 │  │
+│  │  - useEffect hooks for data fetching                                 │  │
+│  │  - Refresh interval: 5000ms                                          │  │
+│  │  - Error handling for API failures                                   │  │
+│  └──────────────────────────────────────────────────────────────────────┘  │
+│                                     │                                        │
+│                                     ├─ API: services/api.js                 │
+│                                     │  (axios client for API calls)          │
+│                                     │                                        │
+│     ┌───────────────────────────────┼───────────────────────────────┐      │
+│     │                               │                               │       │
+│  ┌──▼─────────────────┐ ┌───────────▼──────────┐ ┌────────────────▼─┐    │
+│  │  AccountBalance.js │ │ RecentSignals.js     │ │ TradeHistory.js  │    │
+│  │                    │ │                      │ │                  │    │
+│  │ Card showing:      │ │ Card showing:        │ │ Table showing:   │    │
+│  │ - USDT balance     │ │ - Latest signal      │ │ - Time           │    │
+│  │ - Green badge for  │ │ - Buy/Sell badge     │ │ - Signal type    │    │
+│  │   visual indicator │ │   (green/red)        │ │ - Entry price    │    │
+│  │ - "Loading..."     │ │ - Price & timestamp  │ │ - Execution price│    │
+│  │ - "No balance"     │ │ - Order status       │ │ - Quantity       │    │
+│  │                    │ │ - "No signals yet"   │ │ - Status badge   │    │
+│  │ Updates from:      │ │                      │ │ - Order ID       │    │
+│  │ GET /balance       │ │ Updates from:        │ │ - Color-coded    │    │
+│  │                    │ │ GET /trades          │ │   (green/red)    │    │
+│  │                    │ │                      │ │ - Scrollable     │    │
+│  │                    │ │                      │ │ - 20 trades max  │    │
+│  │                    │ │                      │ │                  │    │
+│  │                    │ │                      │ │ Updates from:    │    │
+│  │                    │ │                      │ │ GET /trades      │    │
+│  └────────────────────┘ └──────────────────────┘ └──────────────────┘    │
+│                                                                               │
+│  Styling: App.css                                                           │
+│  - Purple gradient background                                               │
+│  - Responsive grid (2 cols → 1 col on mobile)                              │
+│  - Color-coded signals (green=buy, red=sell)                               │
+│  - Hover effects on cards                                                  │
+│  - Status badges for trade confirmation                                    │
+│                                                                               │
+└────────────────────────────────────────┬────────────────────────────────────┘
+                                         │ Displays real-time data
+                                         │ User sees live updates
+                                         │ ↓
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                     BINANCE TESTNET ACCOUNT                                 │
+│                      (Demo Trading Only)                                     │
+│                                                                               │
+│  Features visible:                                                           │
+│  - Open Orders (from webhook signals)                                       │
+│  - Trade History (filled orders)                                            │
+│  - Account Balance (USDT + BTC holdings)                                    │
+│  - Order Details (price, quantity, timestamps)                              │
+│                                                                               │
+│  Verification:                                                               │
+│  - Every trade appears here 30-60 seconds after webhook                    │
+│  - Balance updates reflect filled trades                                    │
+│  - Order IDs match data/trades.json entries                                 │
+│                                                                               │
+│  URL: https://testnet.binance.vision/account                                │
+│                                                                               │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+=== DATA FLOW EXAMPLE ===
+
+1. SIGNAL TRIGGERED on TradingView
+   Time: 2025-12-10 14:30:00 UTC
+   Indicator: EMA(12) crosses above EMA(26), RSI = 28 (oversold), Price > SMA(50)
+   → Action: Send webhook alert
+
+2. WEBHOOK RECEIVED by FastAPI
+   POST /webhook with JSON:
+   {
+     "signal": "buy",
+     "price": 42500.50,
+     "timestamp": "2025-12-10T14:30:00Z",
+     "symbol": "BTCUSDT"
+   }
+   → Logged to: logs/webhook.log
+   → Response: HTTP 200 (immediately)
+
+3. BACKGROUND TRADE EXECUTION
+   execute_trade() validates:
+   - Signal: "buy" ✓
+   - Balance check: Have $4,200+ USDT for 0.001 BTC @ $42.5k ✓
+   - Place order: market buy 0.001 BTC at market price
+
+4. BINANCE CONFIRMS
+   Order placed successfully
+   - Order ID: 123456789
+   - Executed Qty: 0.001 BTC
+   - Average Price: $42,500.25
+   - Status: FILLED
+   → Logged to: data/trades.json
+
+5. REACT DASHBOARD UPDATES
+   Next auto-refresh (5 seconds later):
+   GET /trades → Shows new trade in table
+   GET /balance → Updates USDT balance (now $4,157.50, reduced by $42.50)
+   → User sees: "BUY @ $42,500.25" in RecentSignals card
+   → Trade appears in TradeHistory table with status "filled"
+
+6. USER VERIFICATION
+   - React dashboard shows all trades
+   - Binance Testnet account shows executed order
+   - logs/webhook.log has timestamped entry
+   - data/trades.json has permanent record
+
+=== SYSTEM REQUIREMENTS ===
+
+Backend:
+- Python 3.8+
+- FastAPI, Uvicorn
+- python-binance library
+- requests, pydantic, python-dotenv
+
+Frontend:
+- Node.js 16+
+- React 18+
+- axios (HTTP client)
+- CSS (custom styling)
+
+Networking:
+- ngrok (free account for tunnel)
+- TradingView account (free or premium)
+- Binance testnet account (free)
+
+=== RUNNING THE SYSTEM ===
+
+Terminal 1 (Backend):
+$ cd backend
+$ venv\Scripts\activate      # Windows
+$ python -m uvicorn main:app --reload
+
+Terminal 2 (ngrok tunnel):
+$ ngrok http 8000           # Copy HTTPS URL
+
+Terminal 3 (Frontend):
+$ cd frontend
+$ npm start                  # Opens localhost:3000
+
+Step 4: Configure TradingView alert webhook URL with ngrok URL
+
+=== VERIFICATION CHECKLIST ===
+
+✓ All terminals running (FastAPI, ngrok, React)
+✓ React dashboard accessible at localhost:3000
+✓ FastAPI docs available at localhost:8000/docs
+✓ ngrok showing "GET 200" responses
+✓ TradingView alert configured with ngrok URL
+✓ Strategy generating signals on historical data
+✓ Webhook logs showing POST requests
+✓ Trades appearing in React dashboard
+✓ Binance testnet showing filled orders
+✓ All 3 components synced and communicating
+
+=== PRODUCTION READY ===
+
+This architecture demonstrates:
+✓ Webhook integration with TradingView
+✓ Real-time trade execution on exchange API
+✓ Async/background task handling (non-blocking)
+✓ REST API design best practices
+✓ React frontend with auto-refresh
+✓ Proper error handling and logging
+✓ Separation of concerns (modular design)
+✓ Local persistent data storage (JSON)
+
+Ready for assignment submission!
